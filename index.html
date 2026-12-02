@@ -73,6 +73,11 @@ label{display:block;color:var(--muted);font-weight:800;margin-bottom:6px}input,s
 </div>
 <div class="grid2" style="margin-top:10px"><div class="stat"><div class="label">初始餘額</div><div class="val" id="detailInitial">$0</div></div><div class="stat"><div class="label">交易筆數</div><div class="val" id="detailCount">0</div></div></div>
 <h3 style="margin:18px 0 8px">📋 此帳戶交易紀錄</h3>
+<div class="form" style="margin:10px 0">
+<div><label for="detailMonthFilter">查詢月份</label><input id="detailMonthFilter" type="month"/></div>
+<div style="display:flex;align-items:end"><button class="btn" id="detailMonthCurrent" type="button">回到本月</button></div>
+</div>
+<div class="label" id="detailMonthCount" style="margin:0 0 8px"></div>
 <div id="detailRecords"></div>
 </section>
 
@@ -454,6 +459,7 @@ function openAccountDetail(id){
   if(!accountById(id))return;
   currentAccountId=id;
   $("accountDetail").style.display="block";
+  if($("detailMonthFilter"))$("detailMonthFilter").value=currentMonth||today().slice(0,7);
   fillAccounts();
   $("accountSelect").value=id;
   renderAccountDetail();
@@ -472,11 +478,16 @@ function renderAccountDetail(){
   $("detailExpense").textContent=money(sum(rows,"expense")+cardPays.reduce(function(t,p){return t+(Number(p.amount)||0);},0));
   $("detailInitial").textContent=money(a.initialBalance);
   $("detailCount").textContent=String(rows.length+transfers.length+cardPays.length);
+  var monthInput=$("detailMonthFilter");
+  var selectedMonth=monthInput&&monthInput.value?monthInput.value:(currentMonth||today().slice(0,7));
+  if(monthInput&&!monthInput.value)monthInput.value=selectedMonth;
   var events=[];
   for(var i=0;i<rows.length;i++) events.push({kind:"record",date:rows[i].date,id:rows[i].id,item:rows[i]});
   for(var j=0;j<transfers.length;j++) events.push({kind:"transfer",date:transfers[j].date,id:transfers[j].id,item:transfers[j]});
   for(var cp=0;cp<cardPays.length;cp++) events.push({kind:"cardPayment",date:cardPays[cp].date,id:cardPays[cp].id,item:cardPays[cp]});
+  events=events.filter(function(ev){return String(ev.date||"").slice(0,7)===selectedMonth;});
   events.sort(function(x,y){return y.date.localeCompare(x.date)||String(y.id).localeCompare(String(x.id));});
+  $("detailMonthCount").textContent=selectedMonth.replace("-"," 年 ")+" 月・"+events.length+" 筆交易紀錄";
   var html="";
   for(var z=0;z<events.length;z++){
     var ev=events[z];
@@ -498,7 +509,9 @@ function renderAccountDetail(){
       html+='<div class="actions"><button type="button" class="btn" data-transfer-edit="'+escapeHtml(t.id)+'">✏️ 編輯轉帳</button><button type="button" class="btn danger" data-transfer-delete="'+escapeHtml(t.id)+'">🗑️ 刪除轉帳</button></div></div>';
     }
   }
-  $("detailRecords").innerHTML=html||'<div class="empty">這個帳戶目前沒有交易紀錄</div>';
+  $("detailRecords").innerHTML=html||'<div class="empty">所選月份沒有交易紀錄，請切換其他月份查詢。</div>';
+  if(monthInput)monthInput.onchange=function(){renderAccountDetail();};
+  if($("detailMonthCurrent"))$("detailMonthCurrent").onclick=function(){var d=today().slice(0,7);$("detailMonthFilter").value=d;renderAccountDetail();};
   var es=$("detailRecords").querySelectorAll("[data-detail-edit]");
   for(var q=0;q<es.length;q++)es[q].addEventListener("click",function(){openEdit(this.getAttribute("data-detail-edit"));});
   var ds=$("detailRecords").querySelectorAll("[data-detail-delete]");
