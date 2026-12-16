@@ -96,7 +96,7 @@ label{display:block;color:var(--muted);font-weight:800;margin-bottom:6px}input,s
 
 <section class="card">
 <div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div class="label">目前總餘額</div><button class="btn" id="toggleTotalVisibility" type="button" aria-pressed="true">👁️ 顯示金額</button></div><div class="big" id="total" data-real-value="$0">$0</div>
-<div class="stat"><div class="label">初始餘額</div><div class="val" id="initial">$0</div></div><details class="collapsible-section" style="margin-top:12px"><summary><h3 style="margin:0;font-size:16px">📅 各月份紀錄筆數（收入、支出、轉帳及信用卡繳款） <span class="collapse-hint">（點擊收合／展開）</span></h3></summary><div class="collapsible-content"><div id="monthRecordCounts" class="monthgrid"><div class="empty">尚無紀錄</div></div></div></details>
+<div class="stat"><div class="label">初始餘額</div><div class="val" id="initial">$0</div></div><details class="collapsible-section" style="margin-top:12px"><summary><h3 style="margin:0;font-size:16px">📅 各月份紀錄筆數 <span class="collapse-hint">（點擊收合／展開）</span></h3></summary><div class="collapsible-content"><div style="display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:10px"><div style="flex:1;min-width:150px"><label for="monthRecordPicker">查詢月份</label><input id="monthRecordPicker" type="month" style="width:100%"/></div><button class="btn" id="monthRecordCurrent" type="button">回到當月</button></div><div id="monthRecordCounts" class="monthgrid"><div class="empty">尚無紀錄</div></div><div id="monthRecordDetails" style="margin-top:12px;display:none"></div></div></details>
 </section>
 <section class="card">
 <h2>＋ 新增紀錄</h2>
@@ -241,6 +241,7 @@ var CATS=["餐飲","交通","娛樂","購物","日用品","住房","醫療","電
 var COLORS=["#2563eb","#ef4444","#10b981","#f59e0b","#8b5cf6","#ec4899","#14b8a6","#f97316","#06b6d4","#84cc16","#6366f1","#64748b"];
 var data={accounts:[],records:[],transfers:[],budgets:[],creditCards:[],cardPayments:[],cardRefunds:[]};
 var currentMonth="";
+var monthRecordQueryMonth="";
 var currentType="income";
 var rankType="expense";
 var editingId=null;
@@ -637,15 +638,26 @@ function renderTop(){
   for(var i=0;i<data.accounts.length;i++){total+=accountBalance(data.accounts[i].id);initialTotal+=Number(data.accounts[i].initialBalance)||0;}
   $("total").textContent=totalHidden?"••••••":money(total);
   $("initial").textContent=totalHidden?"••••••":money(initialTotal);
-  var counts={};
-  data.records.forEach(function(r){var m=String(r.date||"").slice(0,7);if(m)counts[m]=(counts[m]||0)+1;});
-  data.transfers.forEach(function(t){var m=String(t.date||"").slice(0,7);if(m)counts[m]=(counts[m]||0)+1;});
-  data.cardPayments.forEach(function(p){var m=String(p.date||"").slice(0,7);if(m)counts[m]=(counts[m]||0)+1;});
-  var months=Object.keys(counts).sort().reverse(),countHtml="";
-  for(var j=0;j<months.length;j++)countHtml+='<div class="monthbox"><div class="label">'+escapeHtml(monthLabel(months[j]))+'</div><div style="font-size:20px;font-weight:900;margin-top:4px">'+counts[months[j]]+' <span style="font-size:13px;font-weight:500">筆</span></div></div>';
-  $("monthRecordCounts").innerHTML=countHtml||'<div class="empty">尚無紀錄</div>';
+  if(!monthRecordQueryMonth)monthRecordQueryMonth=today().slice(0,7);
+  var picker=$("monthRecordPicker");if(picker&&picker.value!==monthRecordQueryMonth)picker.value=monthRecordQueryMonth;
+  renderMonthRecordCounts();
   $("monthTitle").textContent=monthLabel(currentMonth);
 }
+
+function renderMonthRecordCounts(){
+  var m=monthRecordQueryMonth||today().slice(0,7),events=[];
+  data.records.forEach(function(r){if(String(r.date||"").slice(0,7)!==m)return;events.push({date:r.date,kind:r.type==="income"?"收入":"支出",label:r.category||"其他",amount:(r.type==="income"?1:-1)*(Number(r.amount)||0),source:r.paymentMethod==="card"?(cardById(r.cardId)?cardById(r.cardId).name:"信用卡"):accountName(r.accountId),note:r.note||""});});
+  data.transfers.forEach(function(t){if(String(t.date||"").slice(0,7)!==m)return;events.push({date:t.date,kind:"帳戶轉帳",label:accountName(t.fromAccountId)+" → "+accountName(t.toAccountId),amount:Number(t.amount)||0,source:"帳戶轉帳",note:t.note||""});});
+  data.cardPayments.forEach(function(p){if(String(p.date||"").slice(0,7)!==m)return;var c=cardById(p.cardId);events.push({date:p.date,kind:"信用卡繳款",label:c?c.name:"信用卡",amount:-(Number(p.amount)||0),source:accountName(p.accountId),note:p.note||""});});
+  events.sort(function(a,b){return String(b.date).localeCompare(String(a.date));});
+  var count=events.length,html=count?'<button type="button" class="monthbox" id="toggleMonthRecordDetails" aria-expanded="false" style="width:100%;text-align:left;cursor:pointer;border:1px solid var(--line);background:var(--soft)"><div class="label">'+escapeHtml(monthLabel(m))+'（目前查詢）</div><div style="font-size:20px;font-weight:900;margin-top:4px">'+count+' <span style="font-size:13px;font-weight:500">筆</span></div><div class="label" style="margin-top:4px">點擊查看本月每筆紀錄</div></button>':'<div class="monthbox"><div class="label">'+escapeHtml(monthLabel(m))+'</div><div style="font-size:20px;font-weight:900;margin-top:4px">0 筆</div><div class="label">這個月份沒有紀錄</div></div>';
+  $("monthRecordCounts").innerHTML=html;
+  var panel=$("monthRecordDetails");panel.style.display="none";panel.innerHTML="";
+  if(count){var rows='<h3 style="margin:0 0 8px">📋 '+escapeHtml(monthLabel(m))+'各筆紀錄</h3>';events.forEach(function(e){var sign=e.amount>0?"+":e.amount<0?"−":"";rows+='<div class="record" style="padding:10px;margin-bottom:8px"><div class="record-summary-top"><span class="rtitle">'+escapeHtml(e.kind)+' · '+escapeHtml(e.label)+'</span><span class="ramount '+(e.amount>=0?"income":"expense")+'">'+sign+money(Math.abs(e.amount))+'</span></div><div class="rmeta">📅 '+escapeHtml(e.date)+'　｜　'+escapeHtml(e.source)+'</div>'+(e.note?'<div class="rnote">📝 '+escapeHtml(e.note)+'</div>':'')+'</div>';});panel.innerHTML=rows;
+    $("toggleMonthRecordDetails").addEventListener("click",function(){var open=panel.style.display!=="none";panel.style.display=open?"none":"block";this.setAttribute("aria-expanded",open?"false":"true");});
+  }
+}
+
 function renderMonth(){
   var r=monthRows(currentMonth);
   var i=sum(r,"income"),e=sum(r,"expense");
@@ -976,6 +988,7 @@ function init(){
   fillCategories();
   fillAccounts();
   currentMonth=today().slice(0,7);
+  monthRecordQueryMonth=currentMonth;
   currentAccountId=null;
 
   $("date").value=today();
@@ -1006,6 +1019,8 @@ function init(){
   $("saveInitialBtn").addEventListener("click",saveInitial);
   $("addAccountBtn").addEventListener("click",addAccount);
   $("closeAccountDetail").addEventListener("click",closeAccountDetail);
+  $("monthRecordPicker").addEventListener("change",function(){if(/^\d{4}-\d{2}$/.test(this.value)){monthRecordQueryMonth=this.value;renderMonthRecordCounts();}});
+  $("monthRecordCurrent").addEventListener("click",function(){monthRecordQueryMonth=today().slice(0,7);$("monthRecordPicker").value=monthRecordQueryMonth;renderMonthRecordCounts();});
   $("initialAccount").addEventListener("change",function(){var a=accountById(this.value);if(a){$("initialAmount").value=a.initialBalance||0;$("initialDate").value=a.initialDate||today();}});
   $("prev").addEventListener("click",function(){moveMonth(-1);});
   $("next").addEventListener("click",function(){moveMonth(1);});
