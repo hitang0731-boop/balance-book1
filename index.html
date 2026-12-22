@@ -106,6 +106,7 @@ label{display:block;color:var(--muted);font-weight:800;margin-bottom:6px}input,s
 <div><label>銀行帳戶（收入／銀行付款時使用）</label><select id="accountSelect"></select></div>
 <div><label>付款方式（支出時）</label><select id="paymentMethod"><option value="bank">銀行帳戶</option><option value="card">信用卡</option></select></div>
 <div id="purchaseCardWrap" style="display:none"><label>使用信用卡</label><select id="purchaseCardSelect"></select></div>
+<div id="installmentOptionWrap" style="display:none;grid-column:1/-1"><label style="display:flex;align-items:center;gap:8px"><input id="isInstallment" type="checkbox" style="width:auto"> 此筆為信用卡分期消費</label><div id="installmentMonthsWrap" style="display:none;margin-top:8px"><label for="recordInstallmentMonths">分期期數</label><select id="recordInstallmentMonths"><option value="3">3 期</option><option value="6">6 期</option><option value="12" selected>12 期</option><option value="18">18 期</option><option value="24">24 期</option><option value="36">36 期</option></select><div class="label" style="margin-top:5px">金額、日期、分類及備註直接使用上方新增紀錄欄位；總金額會一次計入信用卡欠款，帳單依期數分月顯示。</div></div></div>
 <div><label>日期</label><input id="date" type="date"/></div>
 <div><label>分類</label><select id="category"></select></div>
 <div><label>金額</label><input id="amount" inputmode="decimal" min="0" placeholder="例如 500" step="0.01" type="number"/></div>
@@ -166,7 +167,7 @@ label{display:block;color:var(--muted);font-weight:800;margin-bottom:6px}input,s
 <details class="budgetitem" style="margin-top:10px"><summary style="cursor:pointer;font-weight:900;padding:4px 0">💳 我的信用卡（點擊收合／展開）</summary><div id="creditCardList" style="margin-top:10px"></div></details>
 
 <details class="budgetitem" style="margin-top:10px"><summary style="cursor:pointer;font-weight:900;padding:4px 0">↩️ 登記退款（點擊收合／展開）</summary><div style="margin-top:10px"><h3 style="margin:18px 0 8px">↩️ 登記退款</h3><div class="form"><div><label>信用卡</label><select id="refundCardSelect"></select></div><div><label>退款日期</label><input id="refundDate" type="date"/></div><div><label>退款金額</label><input id="refundAmount" type="text" inputmode="decimal" autocomplete="off" min="0.01" step="0.01" placeholder="例如 500"/></div><div><label>分類</label><select id="refundCategory"><option>餐飲</option><option>交通</option><option>購物</option><option>日用品</option><option>電信</option><option>保險</option><option>其他</option></select></div><div style="grid-column:1/-1"><label>退款備註</label><input id="refundNote" type="text" autocomplete="off" placeholder="例如：退回衣服款項"/></div></div><button class="btn primary full" id="addRefundBtn" style="margin-top:10px" type="button">＋ 登記退款</button></div></details>
-<details class="budgetitem" style="margin-top:10px"><summary style="cursor:pointer;font-weight:900;padding:4px 0">🧩 新增分期消費（點擊收合／展開）</summary><div style="margin-top:10px"><h3 style="margin:18px 0 8px">🧩 新增分期消費</h3><div class="label" style="margin-bottom:8px">分期消費會以總金額計入信用卡未償欠款；當期帳單則依期數顯示每期應繳金額。</div><div class="form"><div><label>信用卡</label><select id="installmentCardSelect"></select></div><div><label>消費日期</label><input id="installmentDate" type="date"/></div><div><label>消費分類</label><select id="installmentCategory"></select></div><div><label>分期總金額</label><input id="installmentAmount" type="number" min="0.01" step="0.01" placeholder="例如 12000"/></div><div><label>分期期數</label><select id="installmentMonths"><option value="3">3 期</option><option value="6">6 期</option><option value="12" selected>12 期</option><option value="18">18 期</option><option value="24">24 期</option><option value="36">36 期</option></select></div><div><label>備註</label><input id="installmentNote" placeholder="例如：手機分期"/></div></div><button class="btn primary full" id="addInstallmentBtn" style="margin-top:10px" type="button">＋ 新增分期消費</button></div></details>
+
 <details class="budgetitem" style="margin-top:10px"><summary style="cursor:pointer;font-weight:900;padding:4px 0">＋ 新增信用卡（點擊收合／展開）</summary><div style="margin-top:10px"><h3 style="margin:18px 0 8px">＋ 新增信用卡</h3><div class="form"><div><label>信用卡名稱</label><input id="newCardName" placeholder="例如：國泰 Cube 卡"/></div><div><label>信用額度</label><input id="newCardLimit" type="number" min="0" step="1" inputmode="decimal" placeholder="例如 100000"/></div><div><label>結帳日（每月）</label><input id="newCardStatementDay" type="number" min="1" max="31" value="20"/></div><div><label>繳款日（每月）</label><input id="newCardDueDay" type="number" min="1" max="31" value="10"/></div></div><button class="btn primary full" id="addCreditCardBtn" style="margin-top:10px" type="button">＋ 新增信用卡</button></div></details>
 
 </div></details></section>
@@ -374,7 +375,7 @@ function requestBudgetNotification(){if(!("Notification" in window)){showToast("
 function checkBudgetNotifications(){if(!("Notification" in window)||Notification.permission!=="granted")return;var m=today().slice(0,7),list=data.budgets.filter(function(b){return b.month===m&&b.enabled;});for(var i=0;i<list.length;i++){var b=list[i],spent=budgetExpense(m,b.category),pct=b.amount?spent/b.amount*100:0,key="budget_notified_"+b.id+"_"+m;if(pct>=b.alertPercent&&!localStorage.getItem(key)){new Notification("我的記帳｜預算提醒",{body:b.category+" 已支出 "+money(spent)+"，達到預算的 "+pct.toFixed(0)+"%"});localStorage.setItem(key,"1");}}}
 function setType(type){
   currentType=type;
-  if($("paymentMethod")){ $("paymentMethod").disabled=type!=="expense"; if(type!=="expense")$("purchaseCardWrap").style.display="none"; else $("purchaseCardWrap").style.display=$("paymentMethod").value==="card"?"block":"none"; }
+  if($("paymentMethod")){ $("paymentMethod").disabled=type!=="expense"; if(type!=="expense"){$("purchaseCardWrap").style.display="none";$("installmentOptionWrap").style.display="none";} else {var cardMode=$("paymentMethod").value==="card";$("purchaseCardWrap").style.display=cardMode?"block":"none";$("installmentOptionWrap").style.display=cardMode?"block":"none";} }
   var income=type==="income";
   $("incomeBtn").classList.toggle("active",income);
   $("expenseBtn").classList.toggle("active",!income);
@@ -889,7 +890,8 @@ function addRecord(){
   if(!isFinite(amount)||amount<=0){showToast("請輸入大於 0 的金額");return;}
   var method=currentType==="expense"?$("paymentMethod").value:"bank",cardId=method==="card"?$("purchaseCardSelect").value:"";
   if(method==="card"&&!cardById(cardId)){showToast("請先到信用卡管理新增信用卡");return;}
-  data.records.push({id:String(Date.now())+String(Math.random()).slice(2),type:currentType,date:date,category:cat,amount:amount,note:note,accountId:accountId,paymentMethod:method,cardId:cardId});
+  var installmentMonths=method==="card"&&$("isInstallment").checked?Number($("recordInstallmentMonths").value):0;
+  data.records.push({id:String(Date.now())+String(Math.random()).slice(2),type:currentType,date:date,category:cat,amount:amount,note:note,accountId:accountId,paymentMethod:method,cardId:cardId,installmentMonths:installmentMonths,installmentStartMonth:date.slice(0,7)});
   currentMonth=date.slice(0,7);
   var ok=safeSave();
   $("amount").value="";$("note").value="";
@@ -994,7 +996,6 @@ function init(){
   $("date").value=today();
   $("cardPaymentDate").value=today();
   $("refundDate").value=today();
-  $("installmentDate").value=today();
   $("statementMonth").value=today().slice(0,7);
   $("transferDate").value=today();
   $("transferFrom").value=data.accounts[0].id;
@@ -1011,10 +1012,10 @@ function init(){
   $("addCreditCardBtn").addEventListener("click",addCreditCard);
   $("payCreditCardBtn").addEventListener("click",payCreditCard);
   $("addRefundBtn").addEventListener("click",addRefund);
-  $("addInstallmentBtn").addEventListener("click",addInstallment);
   $("detailCardSelect").addEventListener("change",renderCardStatement);
   $("statementMonth").addEventListener("change",renderCardStatement);
-  $("paymentMethod").addEventListener("change",function(){var show=currentType==="expense"&&this.value==="card";$("purchaseCardWrap").style.display=show?"block":"none";});
+  $("paymentMethod").addEventListener("change",function(){var show=currentType==="expense"&&this.value==="card";$("purchaseCardWrap").style.display=show?"block":"none";$("installmentOptionWrap").style.display=show?"block":"none";if(!show){$("isInstallment").checked=false;$("installmentMonthsWrap").style.display="none";}});
+  $("isInstallment").addEventListener("change",function(){$("installmentMonthsWrap").style.display=this.checked?"block":"none";});
   $("transferBtn").addEventListener("click",addTransfer);
   $("saveInitialBtn").addEventListener("click",saveInitial);
   $("addAccountBtn").addEventListener("click",addAccount);
